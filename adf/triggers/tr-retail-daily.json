@@ -1,0 +1,36 @@
+{
+    "name": "tr-retail-daily",
+    "properties": {
+        "annotations": [],
+        "runtimeState": "Started",
+        "pipelines": [
+            {
+                "pipelineReference": {
+                    "referenceName": "pl-master",
+                    "type": "PipelineReference"
+                },
+                "parameters": {
+                    "pRunDate": "AUTO"
+                }
+            }
+        ],
+        "type": "ScheduleTrigger",
+        "typeProperties": {
+            "recurrence": {
+                "frequency": "Day",
+                "interval": 1,
+                "startTime": "2026-12-14T06:30:00",
+                "endTime": "2027-01-20T06:30:00",
+                "timeZone": "India Standard Time",
+                "schedule": {
+                    "minutes": [
+                        30
+                    ],
+                    "hours": [
+                        12
+                    ]
+                }
+            }
+        }
+    }
+}

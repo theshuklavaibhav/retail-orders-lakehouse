@@ -1,0 +1,13 @@
+{
+    "name": "ds_sql_table",
+    "properties": {
+        "linkedServiceName": {
+            "referenceName": "ls_sql",
+            "type": "LinkedServiceReference"
+        },
+        "annotations": [],
+        "type": "AzureSqlTable",
+        "schema": []
+    },
+    "type": "Microsoft.DataFactory/factories/datasets"
+}

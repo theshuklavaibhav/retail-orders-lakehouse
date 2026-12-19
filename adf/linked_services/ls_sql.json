@@ -1,0 +1,16 @@
+{
+    "name": "ls_sql",
+    "type": "Microsoft.DataFactory/factories/linkedservices",
+    "properties": {
+        "annotations": [],
+        "type": "AzureSqlDatabase",
+        "typeProperties": {
+            "server": "<sql-server>.database.windows.net",
+            "database": "<database-name>",
+            "encrypt": "mandatory",
+            "trustServerCertificate": false,
+            "authenticationType": "SQL",
+            "userName": "<sql-username>"
+        }
+    }
+}

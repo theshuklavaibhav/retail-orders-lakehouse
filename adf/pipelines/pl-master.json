@@ -1,0 +1,689 @@
+{
+    "name": "pl-master",
+    "properties": {
+        "description": "Master orchestration pipeline for the Retail Orders Lakehouse.\nCoordinates ingestion, Silver and Gold transformations,\ndata validation, logging and failure handling.",
+        "activities": [
+            {
+                "name": "Set Run_date",
+                "type": "SetVariable",
+                "dependsOn": [],
+                "policy": {
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "variableName": "vRunDate",
+                    "value": {
+                        "value": "@if(\n    or(\n        empty(pipeline().parameters.pRunDate),\n        equals(pipeline().parameters.pRunDate,'AUTO')\n    ),\n    formatDateTime(utcnow(),'yyyy-MM-dd'),\n    pipeline().parameters.pRunDate\n)",
+                        "type": "Expression"
+                    }
+                }
+            },
+            {
+                "name": "Run dimensions",
+                "type": "ExecutePipeline",
+                "dependsOn": [
+                    {
+                        "activity": "Set Run_date",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "pipeline": {
+                        "referenceName": "pl-ingest-dims",
+                        "type": "PipelineReference"
+                    },
+                    "waitOnCompletion": true,
+                    "parameters": {
+                        "pLoadDate": {
+                            "value": "@variables('vRunDate')",
+                            "type": "Expression"
+                        },
+                        "pTable": {
+                            "value": "@json('[{\"table\":\"customers\"},{\"table\":\"products\"},{\"table\":\"stores\"}]')",
+                            "type": "Expression"
+                        }
+                    }
+                }
+            },
+            {
+                "name": "Run orders",
+                "type": "ExecutePipeline",
+                "dependsOn": [
+                    {
+                        "activity": "Run dimensions",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "pipeline": {
+                        "referenceName": "pl-ingest-orders",
+                        "type": "PipelineReference"
+                    },
+                    "waitOnCompletion": true,
+                    "parameters": {
+                        "pLoadDate": {
+                            "value": "@variables('vRunDate')",
+                            "type": "Expression"
+                        }
+                    }
+                }
+            },
+            {
+                "name": "Run Silver",
+                "type": "DatabricksJob",
+                "dependsOn": [
+                    {
+                        "activity": "Run orders",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.00:30:00",
+                    "retry": 2,
+                    "retryIntervalInSeconds": 60,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "jobId": "1123502423626444",
+                    "jobParameters": {
+                        "run_date": {
+                            "value": "@variables('vRunDate')",
+                            "type": "Expression"
+                        }
+                    }
+                },
+                "linkedServiceName": {
+                    "referenceName": "ls_databricks",
+                    "type": "LinkedServiceReference"
+                }
+            },
+            {
+                "name": "Run Gold",
+                "type": "DatabricksJob",
+                "dependsOn": [
+                    {
+                        "activity": "Validate Silver",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.00:30:00",
+                    "retry": 2,
+                    "retryIntervalInSeconds": 60,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "jobId": "316990195282189",
+                    "jobParameters": {
+                        "run_date": {
+                            "value": "@variables('vRunDate')",
+                            "type": "Expression"
+                        }
+                    }
+                },
+                "linkedServiceName": {
+                    "referenceName": "ls_databricks",
+                    "type": "LinkedServiceReference"
+                }
+            },
+            {
+                "name": "Get Silver Run",
+                "type": "WebActivity",
+                "dependsOn": [
+                    {
+                        "activity": "Get Databricks Token",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": true
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "method": "GET",
+                    "headers": {
+                        "Authorization": {
+                            "value": "@concat('Bearer ',activity('Get Databricks Token').output.value)",
+                            "type": "Expression"
+                        }
+                    },
+                    "url": {
+                        "value": "@concat('https://<DATABRICKS_WORKSPACE_HOST>/api/2.1/jobs/runs/get?run_id=',string(activity('Run Silver').output.runId))",
+                        "type": "Expression"
+                    }
+                }
+            },
+            {
+                "name": "Get Databricks Token",
+                "type": "WebActivity",
+                "dependsOn": [
+                    {
+                        "activity": "Run Silver",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": true,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "method": "GET",
+                    "url": "https://<KEY_VAULT_NAME>.vault.azure.net/secrets/databricks-access-token?api-version=7.4",
+                    "authentication": {
+                        "type": "MSI",
+                        "resource": "https://vault.azure.net"
+                    }
+                }
+            },
+            {
+                "name": "Get Silver Output",
+                "type": "WebActivity",
+                "dependsOn": [
+                    {
+                        "activity": "Get Silver Run",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": true
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "method": "GET",
+                    "headers": {
+                        "Authorization": {
+                            "value": "@concat('Bearer ',activity('Get Databricks Token').output.value)",
+                            "type": "Expression"
+                        }
+                    },
+                    "url": {
+                        "value": "@concat(     'https://<DATABRICKS_WORKSPACE_HOST>',     '/api/2.1/jobs/runs/get-output?run_id=',     string(activity('Get Silver Run').output.tasks[0].run_id) )",
+                        "type": "Expression"
+                    }
+                }
+            },
+            {
+                "name": "Capture Silver Output",
+                "type": "SetVariable",
+                "dependsOn": [
+                    {
+                        "activity": "Get Silver Output",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "variableName": "vSilver",
+                    "value": {
+                        "value": "@activity('Get Silver Output').output.notebook_output.result",
+                        "type": "Expression"
+                    }
+                }
+            },
+            {
+                "name": "Validate Silver",
+                "type": "IfCondition",
+                "dependsOn": [
+                    {
+                        "activity": "Capture Silver Output",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "userProperties": [],
+                "typeProperties": {
+                    "expression": {
+                        "value": "@greater(int(json(variables('vSilver')).rows_valid), 0)",
+                        "type": "Expression"
+                    },
+                    "ifFalseActivities": [
+                        {
+                            "name": "Silver Validation Failed",
+                            "type": "Fail",
+                            "dependsOn": [],
+                            "userProperties": [],
+                            "typeProperties": {
+                                "message": "E2001",
+                                "errorCode": {
+                                    "value": "@concat(     'Silver validation failed. Valid rows: ',     string(json(variables('vSilver')).rows_valid),     ', Quarantined rows: ',     string(json(variables('vSilver')).rows_bad) )",
+                                    "type": "Expression"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "name": "Get Gold Run",
+                "type": "WebActivity",
+                "dependsOn": [
+                    {
+                        "activity": "Run Gold",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": true
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "method": "GET",
+                    "headers": {
+                        "Authorization": {
+                            "value": "@concat('Bearer ',activity('Get Databricks Token').output.value)",
+                            "type": "Expression"
+                        }
+                    },
+                    "url": {
+                        "value": "@concat(     'https://<DATABRICKS_WORKSPACE_HOST>',     '/api/2.1/jobs/runs/get?run_id=',     string(activity('Run Gold').output.runId) )",
+                        "type": "Expression"
+                    }
+                }
+            },
+            {
+                "name": "Get Gold Output",
+                "type": "WebActivity",
+                "dependsOn": [
+                    {
+                        "activity": "Get Gold Run",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": true
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "method": "GET",
+                    "headers": {
+                        "Authorization": {
+                            "value": "@concat('Bearer ',activity('Get Databricks Token').output.value)",
+                            "type": "Expression"
+                        }
+                    },
+                    "url": {
+                        "value": "@concat(     'https://<DATABRICKS_WORKSPACE_HOST>',     '/api/2.1/jobs/runs/get-output?run_id=',     string(activity('Get Gold Run').output.tasks[0].run_id) )",
+                        "type": "Expression"
+                    }
+                }
+            },
+            {
+                "name": "Capture Gold Output",
+                "type": "SetVariable",
+                "dependsOn": [
+                    {
+                        "activity": "Get Gold Output",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "secureOutput": false,
+                    "secureInput": true
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "variableName": "vGold",
+                    "value": {
+                        "value": "@activity('Get Gold Output').output.notebook_output.result",
+                        "type": "Expression"
+                    }
+                }
+            },
+            {
+                "name": "Log Success",
+                "type": "SqlServerStoredProcedure",
+                "dependsOn": [
+                    {
+                        "activity": "Capture Gold Output",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 2,
+                    "retryIntervalInSeconds": 60,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "storedProcedureName": "[dbo].[usp_log_run]",
+                    "storedProcedureParameters": {
+                        "message": {
+                            "value": {
+                                "value": "@concat(\n    'Run Date: ', variables('vRunDate'),\n    ' | Valid Orders: ',\n    string(json(variables('vSilver')).rows_valid),\n    ' | Quarantined Orders: ',\n    string(json(variables('vSilver')).rows_bad),\n    ' | Fact Rows: ',\n    string(json(variables('vGold')).fact_rows),\n    ' | Sales Rows: ',\n    string(json(variables('vGold')).sales_rows),\n    ' | Total Revenue: ',\n    string(json(variables('vGold')).total_revenue)\n)",
+                                "type": "Expression"
+                            },
+                            "type": "String"
+                        },
+                        "pipeline_name": {
+                            "value": {
+                                "value": "@pipeline().Pipeline",
+                                "type": "Expression"
+                            },
+                            "type": "String"
+                        },
+                        "rows": {
+                            "value": {
+                                "value": "@int(json(variables('vGold')).fact_rows)",
+                                "type": "Expression"
+                            },
+                            "type": "Int32"
+                        },
+                        "run_id": {
+                            "value": {
+                                "value": "@pipeline().RunId",
+                                "type": "Expression"
+                            },
+                            "type": "String"
+                        },
+                        "status": {
+                            "value": "Succeeded",
+                            "type": "String"
+                        }
+                    }
+                },
+                "linkedServiceName": {
+                    "referenceName": "ls_sql",
+                    "type": "LinkedServiceReference"
+                }
+            },
+            {
+                "name": "Fail Silver Execution",
+                "type": "Fail",
+                "dependsOn": [
+                    {
+                        "activity": "Log Silver Failure",
+                        "dependencyConditions": [
+                            "Completed"
+                        ]
+                    }
+                ],
+                "userProperties": [],
+                "typeProperties": {
+                    "message": {
+                        "value": "@concat('Silver transformation failed: ',     activity('Run Silver').error.message )",
+                        "type": "Expression"
+                    },
+                    "errorCode": "E2002"
+                }
+            },
+            {
+                "name": "Fail Dimension Ingestion",
+                "type": "Fail",
+                "dependsOn": [
+                    {
+                        "activity": "Log Dimesions Failure",
+                        "dependencyConditions": [
+                            "Completed"
+                        ]
+                    }
+                ],
+                "userProperties": [],
+                "typeProperties": {
+                    "message": {
+                        "value": "@concat('Dimensions ingestion failed: ', activity('Run dimensions').error.message )",
+                        "type": "Expression"
+                    },
+                    "errorCode": "E2002"
+                }
+            },
+            {
+                "name": "Fail Gold Execution",
+                "type": "Fail",
+                "dependsOn": [
+                    {
+                        "activity": "Log Gold Failure",
+                        "dependencyConditions": [
+                            "Completed"
+                        ]
+                    }
+                ],
+                "userProperties": [],
+                "typeProperties": {
+                    "message": {
+                        "value": "@concat('Gold transformation failed: ',activity('Run Gold').error.message) ",
+                        "type": "Expression"
+                    },
+                    "errorCode": "E2002"
+                }
+            },
+            {
+                "name": "Fail Orders Ingestion",
+                "type": "Fail",
+                "dependsOn": [
+                    {
+                        "activity": "Log Orders Failure",
+                        "dependencyConditions": [
+                            "Completed"
+                        ]
+                    }
+                ],
+                "userProperties": [],
+                "typeProperties": {
+                    "message": {
+                        "value": "@concat('Orders ingestion failed: ',activity('Run orders').error.message )",
+                        "type": "Expression"
+                    },
+                    "errorCode": "E2002"
+                }
+            },
+            {
+                "name": "Log Dimesions Failure",
+                "type": "ExecutePipeline",
+                "dependsOn": [
+                    {
+                        "activity": "Run dimensions",
+                        "dependencyConditions": [
+                            "Failed"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "pipeline": {
+                        "referenceName": "pl-log-failure",
+                        "type": "PipelineReference"
+                    },
+                    "waitOnCompletion": true,
+                    "parameters": {
+                        "pPipelineName": "@pipeline().Pipeline",
+                        "pRunId": "@pipeline().RunId",
+                        "pRunDate": "@variables('vRunDate')",
+                        "pActivityName": "Run dimensions",
+                        "pErrorMessage": "@activity('Run dimensions').error.message"
+                    }
+                }
+            },
+            {
+                "name": "Log Orders Failure",
+                "type": "ExecutePipeline",
+                "dependsOn": [
+                    {
+                        "activity": "Run orders",
+                        "dependencyConditions": [
+                            "Failed"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "pipeline": {
+                        "referenceName": "pl-log-failure",
+                        "type": "PipelineReference"
+                    },
+                    "waitOnCompletion": true,
+                    "parameters": {
+                        "pPipelineName": "@pipeline().Pipeline",
+                        "pRunId": "@pipeline().RunId",
+                        "pRunDate": "@variables('vRunDate')",
+                        "pActivityName": "Run orders",
+                        "pErrorMessage": "@activity('Run orders').error.message"
+                    }
+                }
+            },
+            {
+                "name": "Log Silver Failure",
+                "type": "ExecutePipeline",
+                "dependsOn": [
+                    {
+                        "activity": "Run Silver",
+                        "dependencyConditions": [
+                            "Failed"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "pipeline": {
+                        "referenceName": "pl-log-failure",
+                        "type": "PipelineReference"
+                    },
+                    "waitOnCompletion": true,
+                    "parameters": {
+                        "pPipelineName": {
+                            "value": "@pipeline().Pipeline",
+                            "type": "Expression"
+                        },
+                        "pRunId": {
+                            "value": "@pipeline().RunId",
+                            "type": "Expression"
+                        },
+                        "pRunDate": "@variables('vRunDate')",
+                        "pActivityName": "Run Silver",
+                        "pErrorMessage": "@activity('Run Silver').error.message"
+                    }
+                }
+            },
+            {
+                "name": "Log Gold Failure",
+                "type": "ExecutePipeline",
+                "dependsOn": [
+                    {
+                        "activity": "Run Gold",
+                        "dependencyConditions": [
+                            "Failed"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "pipeline": {
+                        "referenceName": "pl-log-failure",
+                        "type": "PipelineReference"
+                    },
+                    "waitOnCompletion": true,
+                    "parameters": {
+                        "pPipelineName": {
+                            "value": "@pipeline().Pipeline",
+                            "type": "Expression"
+                        },
+                        "pRunId": {
+                            "value": "@pipeline().RunId",
+                            "type": "Expression"
+                        },
+                        "pRunDate": "@variables('vRunDate')",
+                        "pActivityName": "Run Gold",
+                        "pErrorMessage": "@activity('Run Gold').error.message"
+                    }
+                }
+            }
+        ],
+        "concurrency": 1,
+        "parameters": {
+            "pRunDate": {
+                "type": "string",
+                "defaultValue": "AUTO"
+            }
+        },
+        "variables": {
+            "vRunDate": {
+                "type": "String"
+            },
+            "vSilver": {
+                "type": "String"
+            },
+            "vGold": {
+                "type": "String"
+            }
+        },
+        "annotations": [],
+        "lastPublishTime": "2026-12-19T13:29:28Z"
+    },
+    "type": "Microsoft.DataFactory/factories/pipelines"
+}

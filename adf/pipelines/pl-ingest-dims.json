@@ -1,0 +1,104 @@
+{
+    "name": "pl-ingest-dims",
+    "properties": {
+        "activities": [
+            {
+                "name": "ForEach_Table",
+                "type": "ForEach",
+                "dependsOn": [],
+                "userProperties": [],
+                "typeProperties": {
+                    "items": {
+                        "value": "@pipeline().parameters.pTable",
+                        "type": "Expression"
+                    },
+                    "activities": [
+                        {
+                            "name": "Copy dim",
+                            "type": "Copy",
+                            "dependsOn": [],
+                            "policy": {
+                                "timeout": "0.12:00:00",
+                                "retry": 0,
+                                "retryIntervalInSeconds": 30,
+                                "secureOutput": false,
+                                "secureInput": false
+                            },
+                            "userProperties": [],
+                            "typeProperties": {
+                                "source": {
+                                    "type": "AzureSqlSource",
+                                    "sqlReaderQuery": {
+                                        "value": "@concat('SELECT * FROM retail.',item().table)",
+                                        "type": "Expression"
+                                    },
+                                    "queryTimeout": "02:00:00",
+                                    "partitionOption": "None"
+                                },
+                                "sink": {
+                                    "type": "ParquetSink",
+                                    "storeSettings": {
+                                        "type": "AzureBlobFSWriteSettings"
+                                    },
+                                    "formatSettings": {
+                                        "type": "ParquetWriteSettings"
+                                    }
+                                },
+                                "enableStaging": false,
+                                "translator": {
+                                    "type": "TabularTranslator",
+                                    "typeConversion": true,
+                                    "typeConversionSettings": {
+                                        "allowDataTruncation": true,
+                                        "treatBooleanAsNumber": false
+                                    }
+                                }
+                            },
+                            "inputs": [
+                                {
+                                    "referenceName": "ds_sql_table",
+                                    "type": "DatasetReference"
+                                }
+                            ],
+                            "outputs": [
+                                {
+                                    "referenceName": "ds_adls_parquet",
+                                    "type": "DatasetReference",
+                                    "parameters": {
+                                        "pContainer": "bronze",
+                                        "pFolder": {
+                                            "value": "@concat('retail/',item().table,'/ingest_date=',pipeline().parameters.pLoadDate)",
+                                            "type": "Expression"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    ]
+                }
+            }
+        ],
+        "parameters": {
+            "pLoadDate": {
+                "type": "string"
+            },
+            "pTable": {
+                "type": "array",
+                "defaultValue": [
+                    {
+                        "table": "customers"
+                    },
+                    {
+                        "table": "products"
+                    },
+                    {
+                        "table": "stores"
+                    }
+                ]
+            }
+        },
+        "annotations": [],
+        "lastPublishTime": "2026-12-06T19:49:46Z"
+    },
+    "type": "Microsoft.DataFactory/factories/pipelines"
+}

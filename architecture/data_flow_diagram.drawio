@@ -1,0 +1,92 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram name="Data flow" id="retail-flow">
+    <mxGraphModel page="1" pageWidth="1700" pageHeight="1000" grid="1" gridSize="10">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" vertex="1" value="&lt;b&gt;RETAIL ORDERS LAKEHOUSE — DATA FLOW&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=none;fontColor=#203247;fontSize=16;spacing=10;fontSize=28;align=left;">
+          <mxGeometry x="30" y="15" width="1600" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="sub" parent="1" vertex="1" value="Azure batch processing | Record lifecycle and validation | Final test dataset" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=none;fontColor=#203247;fontSize=16;spacing=10;align=left;fontSize=16;">
+          <mxGeometry x="30" y="70" width="1600" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="source" parent="1" vertex="1" value="&lt;b&gt;01  AZURE SQL&lt;/b&gt;&lt;br&gt;&lt;br&gt;Customers / products / stores&lt;br&gt;Orders: 12 distinct IDs&lt;br&gt;modified_date" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F2FC;strokeColor=#78A9CB;fontColor=#203247;fontSize=16;spacing=10;">
+          <mxGeometry x="40" y="145" width="245" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="dims" parent="1" vertex="1" value="&lt;b&gt;Full snapshot&lt;/b&gt;&lt;br&gt;Customers, products, stores" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F2FC;strokeColor=#78A9CB;fontColor=#203247;fontSize=16;spacing=10;">
+          <mxGeometry x="345" y="125" width="270" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="orders" parent="1" vertex="1" value="&lt;b&gt;Incremental orders&lt;/b&gt;&lt;br&gt;old watermark &amp;lt; modified_date&lt;br&gt;≤ new watermark" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F2FC;strokeColor=#78A9CB;fontColor=#203247;fontSize=16;spacing=10;">
+          <mxGeometry x="345" y="260" width="270" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="bronze" parent="1" vertex="1" value="&lt;b&gt;02  BRONZE&lt;/b&gt;&lt;br&gt;&lt;br&gt;Raw Parquet&lt;br&gt;ingest_date partitions&lt;br&gt;13 order versions / 12 IDs&lt;br&gt;Retain raw history" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5E3D3;strokeColor=#B87333;fontColor=#203247;fontSize=16;spacing=10;">
+          <mxGeometry x="675" y="145" width="285" height="245" as="geometry" />
+        </mxCell>
+        <mxCell id="silverjob" parent="1" vertex="1" value="&lt;b&gt;03  nb-silver&lt;/b&gt;&lt;br&gt;&lt;br&gt;Trim and standardize customers&lt;br&gt;Latest customer / order versions&lt;br&gt;Deduplicate products&lt;br&gt;Check customer and product IDs&lt;br&gt;Require quantity &amp;gt; 0" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF0E8;strokeColor=#D69A80;fontColor=#203247;fontSize=16;spacing=10;">
+          <mxGeometry x="1020" y="145" width="285" height="245" as="geometry" />
+        </mxCell>
+        <mxCell id="silver" parent="1" vertex="1" value="&lt;b&gt;04  SILVER&lt;/b&gt;&lt;br&gt;&lt;br&gt;Delta customers: 5&lt;br&gt;Delta products: 5&lt;br&gt;Valid orders: 10&lt;br&gt;Stores remain in Bronze" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E9EDF2;strokeColor=#94A3B8;fontColor=#203247;fontSize=16;spacing=10;">
+          <mxGeometry x="1370" y="145" width="280" height="245" as="geometry" />
+        </mxCell>
+        <mxCell id="wm" parent="1" vertex="1" value="&lt;b&gt;Watermark metadata&lt;/b&gt;&lt;br&gt;Advance after successful copy" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F2F5FA;strokeColor=#94A3B8;fontColor=#203247;fontSize=16;spacing=10;">
+          <mxGeometry x="345" y="435" width="270" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="bad" parent="1" vertex="1" value="&lt;b&gt;Silver quarantine (Delta)&lt;/b&gt;&lt;br&gt;2 rejected orders: 9 and 12&lt;br&gt;Reason + quarantine timestamp" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E8;strokeColor=#D58E8E;fontColor=#203247;fontSize=16;spacing=10;">
+          <mxGeometry x="1020" y="435" width="285" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="goldjob" parent="1" vertex="1" value="&lt;b&gt;05  nb-gold&lt;/b&gt;&lt;br&gt;&lt;br&gt;Product SCD1 / customer SCD2&lt;br&gt;Fact MERGE by order_id&lt;br&gt;Amount = quantity × price&lt;br&gt;Join current customer city" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF0E8;strokeColor=#D69A80;fontColor=#203247;fontSize=16;spacing=10;">
+          <mxGeometry x="1370" y="575" width="280" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="gold" parent="1" vertex="1" value="&lt;b&gt;06  GOLD (Delta)&lt;/b&gt;&lt;br&gt;&lt;br&gt;Customer dimension: 6 (5 current)&lt;br&gt;Product dimension: 5&lt;br&gt;Fact orders: 10&lt;br&gt;Daily sales by city: 10 rows" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF1C2;strokeColor=#D4AF37;fontColor=#203247;fontSize=16;spacing=10;">
+          <mxGeometry x="1000" y="575" width="300" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="check" parent="1" vertex="1" value="&lt;b&gt;07  RECONCILIATION&lt;/b&gt;&lt;br&gt;&lt;br&gt;Unique current customer IDs&lt;br&gt;Fact revenue = aggregate revenue&lt;br&gt;Fact count = summed order count&lt;br&gt;Fail execution on mismatch" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F2FC;strokeColor=#78A9CB;fontColor=#203247;fontSize=16;spacing=10;">
+          <mxGeometry x="640" y="575" width="290" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="result" parent="1" vertex="1" value="&lt;b&gt;08  VALIDATED BUSINESS RESULTS&lt;/b&gt;&lt;br&gt;&lt;br&gt;10 valid orders  |  25 items sold&lt;br&gt;Total revenue: 2,386.00&lt;br&gt;2 quarantined orders  |  83.33% valid&lt;br&gt;Revenue difference: 0" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E7F5EC;strokeColor=#75AE90;fontColor=#203247;fontSize=16;spacing=10;fontSize=19;">
+          <mxGeometry x="40" y="575" width="530" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="note" parent="1" vertex="1" value="&lt;b&gt;Implementation notes&lt;/b&gt;&lt;br&gt;Revenue uses current product price; city attribution uses current customer records. Watermark tracks ingestion, not completion of Gold. Product same-day snapshot selection and watermark precision remain known limitations." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F6F8FB;strokeColor=#CCD5DF;fontColor=#203247;fontSize=16;spacing=10;align=left;">
+          <mxGeometry x="40" y="820" width="1610" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" parent="1" edge="1" source="source" target="dims" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0879B5;strokeWidth=2;endArrow=block;endFill=1;exitX=1;exitY=0.25;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" parent="1" edge="1" source="source" target="orders" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0879B5;strokeWidth=2;endArrow=block;endFill=1;exitX=1;exitY=0.8;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" parent="1" edge="1" source="dims" target="bronze" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0879B5;strokeWidth=2;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" parent="1" edge="1" source="orders" target="bronze" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0879B5;strokeWidth=2;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.75;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" parent="1" edge="1" source="bronze" target="silverjob" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0879B5;strokeWidth=2;endArrow=block;endFill=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" parent="1" edge="1" source="silverjob" target="silver" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0879B5;strokeWidth=2;endArrow=block;endFill=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" parent="1" edge="1" source="silverjob" target="bad" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0879B5;strokeWidth=2;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" parent="1" edge="1" source="orders" target="wm" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0879B5;strokeWidth=2;endArrow=block;endFill=1;dashed=1;strokeColor=#758398;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" parent="1" edge="1" source="silver" target="goldjob" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0879B5;strokeWidth=2;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" parent="1" edge="1" source="goldjob" target="gold" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0879B5;strokeWidth=2;endArrow=block;endFill=1;exitX=0;exitY=0.5;entryX=1;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" parent="1" edge="1" source="gold" target="check" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0879B5;strokeWidth=2;endArrow=block;endFill=1;exitX=0;exitY=0.5;entryX=1;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" parent="1" edge="1" source="check" target="result" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0879B5;strokeWidth=2;endArrow=block;endFill=1;exitX=0;exitY=0.5;entryX=1;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,11 @@
+{
+    "name": "ls_databricks",
+    "type": "Microsoft.DataFactory/factories/linkedservices",
+    "properties": {
+        "annotations": [],
+        "type": "AzureDatabricks",
+        "typeProperties": {
+            "domain": "https://<databricks-workspace>.azuredatabricks.net"
+        }
+    }
+}

@@ -1,0 +1,69 @@
+{
+    "name": "pl-log-failure",
+    "properties": {
+        "description": "Reusable pipeline for logging execution failures into Azure SQL Database.",
+        "activities": [
+            {
+                "name": "Log Pipeline Failure",
+                "description": "Logs parent pipeline failure details into SQL audit table",
+                "type": "SqlServerStoredProcedure",
+                "dependsOn": [],
+                "policy": {
+                    "timeout": "0.00:10:00",
+                    "retry": 2,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "storedProcedureName": "[dbo].[usp_log_run]",
+                    "storedProcedureParameters": {
+                        "message": {
+                            "value": "@take(\n    concat(\n        'Run Date: ',\n        pipeline().parameters.pRunDate,\n        ' | Activity: ',\n        pipeline().parameters.pActivityName,\n        ' | Error: ',\n        pipeline().parameters.pErrorMessage\n    ),\n    500\n)",
+                            "type": "String"
+                        },
+                        "pipeline_name": {
+                            "value": "@pipeline().parameters.pPipelineName",
+                            "type": "String"
+                        },
+                        "rows": {
+                            "value": "0",
+                            "type": "Int32"
+                        },
+                        "run_id": {
+                            "value": "@pipeline().parameters.pRunId",
+                            "type": "String"
+                        },
+                        "status": {
+                            "value": "Failed",
+                            "type": "String"
+                        }
+                    }
+                },
+                "linkedServiceName": {
+                    "referenceName": "ls_sql",
+                    "type": "LinkedServiceReference"
+                }
+            }
+        ],
+        "parameters": {
+            "pPipelineName": {
+                "type": "string"
+            },
+            "pRunId": {
+                "type": "string"
+            },
+            "pRunDate": {
+                "type": "string"
+            },
+            "pActivityName": {
+                "type": "string"
+            },
+            "pErrorMessage": {
+                "type": "string"
+            }
+        },
+        "annotations": []
+    }
+}

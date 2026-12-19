@@ -1,0 +1,38 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram name="Dimensional model">
+    <mxGraphModel page="1" pageWidth="1500" pageHeight="900" grid="1" gridSize="10">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" vertex="1" value="&lt;b&gt;RETAIL ORDERS LAKEHOUSE — GOLD DATA MODEL&lt;/b&gt;&lt;br&gt;Logical dimensional model | Delta Lake | Current-state reporting" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=none;fontColor=#172b40;fontSize=25;spacing=14;align=left;verticalAlign=top;">
+          <mxGeometry x="35" y="20" width="1430" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="cust" parent="1" vertex="1" value="&lt;b&gt;DIM CUSTOMER · SCD TYPE 2&lt;/b&gt;&lt;hr&gt;customer_id : INT (business key)&lt;br&gt;name : STRING&lt;br&gt;city : STRING&lt;br&gt;start_date : DATE&lt;br&gt;end_date : DATE (nullable)&lt;br&gt;is_current : BOOLEAN&lt;br&gt;&lt;br&gt;6 versions · 5 current · 1 historical" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e8f2fc;strokeColor=#75a9d0;fontColor=#172b40;fontSize=16;spacing=14;align=left;verticalAlign=top;">
+          <mxGeometry x="40" y="150" width="350" height="290" as="geometry" />
+        </mxCell>
+        <mxCell id="prod" parent="1" vertex="1" value="&lt;b&gt;DIM PRODUCTS · SCD TYPE 1&lt;/b&gt;&lt;hr&gt;product_id : INT (logical PK)&lt;br&gt;name : STRING&lt;br&gt;category : STRING&lt;br&gt;price : DECIMAL(8,2)&lt;br&gt;&lt;br&gt;5 products · current attributes" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e8f2fc;strokeColor=#75a9d0;fontColor=#172b40;fontSize=16;spacing=14;align=left;verticalAlign=top;">
+          <mxGeometry x="40" y="510" width="350" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="fact" parent="1" vertex="1" value="&lt;b&gt;FACT ORDERS&lt;/b&gt;&lt;hr&gt;order_id : INT (logical PK)&lt;br&gt;customer_id : INT (logical FK)&lt;br&gt;product_id : INT (logical FK)&lt;br&gt;quantity : INT&lt;br&gt;amount : DECIMAL&lt;br&gt;order_date : DATE&lt;br&gt;modified_date : TIMESTAMP&lt;br&gt;&lt;br&gt;Grain: one row per valid order&lt;br&gt;10 rows · 25 items · 2,386 revenue" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff1c2;strokeColor=#d4af37;fontColor=#172b40;fontSize=16;spacing=14;align=left;verticalAlign=top;">
+          <mxGeometry x="570" y="235" width="350" height="350" as="geometry" />
+        </mxCell>
+        <mxCell id="agg" parent="1" vertex="1" value="&lt;b&gt;DAILY SALES BY CITY&lt;/b&gt;&lt;hr&gt;order_date : DATE&lt;br&gt;city : STRING&lt;br&gt;Daily_Revenue : DECIMAL&lt;br&gt;Total_Daily_Orders : BIGINT&lt;br&gt;Total_Item_Sold : BIGINT&lt;br&gt;&lt;br&gt;Grain: order_date + current city&lt;br&gt;10 aggregate rows" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e7f5ec;strokeColor=#81b79b;fontColor=#172b40;fontSize=16;spacing=14;align=left;verticalAlign=top;">
+          <mxGeometry x="1100" y="235" width="360" height="290" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" parent="1" edge="1" source="cust" target="fact" value="1 current : many orders" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#1976a8;strokeWidth=2;endArrow=block;endFill=1;fontSize=14;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.25;dashed=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" parent="1" edge="1" source="prod" target="fact" value="1 product : many orders" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#1976a8;strokeWidth=2;endArrow=block;endFill=1;fontSize=14;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.8;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" parent="1" edge="1" source="fact" target="agg" value="Group by date + city" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#1976a8;strokeWidth=2;endArrow=block;endFill=1;fontSize=14;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="note" parent="1" vertex="1" value="&lt;b&gt;Model rules and limitations&lt;/b&gt;&lt;br&gt;Revenue = quantity × current product price. Aggregation joins only is_current = true customer records.&lt;br&gt;Customer history is retained, but facts have no surrogate customer version key.&lt;br&gt;Relationships are logical, not enforced Delta foreign-key constraints. Historical city/price attribution is not implemented." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3f6fa;strokeColor=#aab8c5;fontColor=#172b40;fontSize=15;spacing=14;align=left;verticalAlign=top;">
+          <mxGeometry x="570" y="640" width="890" height="145" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

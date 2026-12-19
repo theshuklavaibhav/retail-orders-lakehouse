@@ -1,0 +1,214 @@
+{
+    "name": "pl-ingest-orders",
+    "properties": {
+        "activities": [
+            {
+                "name": "Lookup old wm",
+                "type": "Lookup",
+                "dependsOn": [],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "source": {
+                        "type": "AzureSqlSource",
+                        "sqlReaderQuery": "SELECT last_modified FROM dbo.watermark WHERE table_name = 'retail.orders'",
+                        "queryTimeout": "02:00:00",
+                        "partitionOption": "None"
+                    },
+                    "dataset": {
+                        "referenceName": "ds_sql_table",
+                        "type": "DatasetReference"
+                    }
+                }
+            },
+            {
+                "name": "Lookup new wm",
+                "type": "Lookup",
+                "dependsOn": [],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "source": {
+                        "type": "AzureSqlSource",
+                        "sqlReaderQuery": "SELECT ISNULL(MAX(modified_date),'1900-01-01') AS new_wm FROM retail.orders",
+                        "queryTimeout": "02:00:00",
+                        "partitionOption": "None"
+                    },
+                    "dataset": {
+                        "referenceName": "ds_sql_table",
+                        "type": "DatasetReference"
+                    }
+                }
+            },
+            {
+                "name": "Copy orders",
+                "type": "Copy",
+                "dependsOn": [
+                    {
+                        "activity": "Lookup old wm",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    },
+                    {
+                        "activity": "Lookup new wm",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 2,
+                    "retryIntervalInSeconds": 60,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "source": {
+                        "type": "AzureSqlSource",
+                        "sqlReaderQuery": {
+                            "value": "@concat('SELECT * FROM retail.orders WHERE modified_date > ''',\nformatDatetime(\n    activity('Lookup old wm').output.firstRow.last_modified,\n    'yyyy-MM-dd HH:mm:ss.fff'\n    ),'''\n    AND modified_date <= ''',\n    formatDateTime(\n        activity('Lookup new wm').output.firstRow.new_Wm, \n        'yyyy-MM-dd HH:mm:ss.fff'\n    ),\n'''')",
+                            "type": "Expression"
+                        },
+                        "queryTimeout": "02:00:00",
+                        "partitionOption": "None"
+                    },
+                    "sink": {
+                        "type": "ParquetSink",
+                        "storeSettings": {
+                            "type": "AzureBlobFSWriteSettings"
+                        },
+                        "formatSettings": {
+                            "type": "ParquetWriteSettings"
+                        }
+                    },
+                    "enableStaging": false,
+                    "translator": {
+                        "type": "TabularTranslator",
+                        "typeConversion": true,
+                        "typeConversionSettings": {
+                            "allowDataTruncation": true,
+                            "treatBooleanAsNumber": false
+                        }
+                    }
+                },
+                "inputs": [
+                    {
+                        "referenceName": "ds_sql_table",
+                        "type": "DatasetReference"
+                    }
+                ],
+                "outputs": [
+                    {
+                        "referenceName": "ds_adls_parquet",
+                        "type": "DatasetReference",
+                        "parameters": {
+                            "pContainer": "bronze",
+                            "pFolder": {
+                                "value": "@concat('retail/orders/ingest_date=',trim(pipeline().parameters.pLoadDate))",
+                                "type": "Expression"
+                            }
+                        }
+                    }
+                ]
+            },
+            {
+                "name": "Update watermark",
+                "type": "SqlServerStoredProcedure",
+                "dependsOn": [
+                    {
+                        "activity": "Copy orders",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "storedProcedureName": "[dbo].[usp_update_watermark]",
+                    "storedProcedureParameters": {
+                        "LastModified": {
+                            "value": {
+                                "value": "@activity('Lookup new wm').output.firstRow.new_wm",
+                                "type": "Expression"
+                            },
+                            "type": "DateTime"
+                        },
+                        "TableName": {
+                            "value": "retail.orders",
+                            "type": "String"
+                        }
+                    }
+                },
+                "linkedServiceName": {
+                    "referenceName": "ls_sql",
+                    "type": "LinkedServiceReference"
+                }
+            },
+            {
+                "name": "set rows_copied",
+                "type": "SetVariable",
+                "dependsOn": [
+                    {
+                        "activity": "Update watermark",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "variableName": "pipelineReturnValue",
+                    "value": [
+                        {
+                            "key": "rowsCopied",
+                            "value": {
+                                "type": "Expression",
+                                "content": "@activity('Copy orders').output.rowsCopied"
+                            }
+                        }
+                    ],
+                    "setSystemVariable": true
+                }
+            }
+        ],
+        "parameters": {
+            "pLoadDate": {
+                "type": "string"
+            }
+        },
+        "variables": {
+            "rows_copied": {
+                "type": "Integer"
+            }
+        },
+        "annotations": [],
+        "lastPublishTime": "2026-12-14T09:47:32Z"
+    },
+    "type": "Microsoft.DataFactory/factories/pipelines"
+}
